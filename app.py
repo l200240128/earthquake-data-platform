@@ -14,6 +14,10 @@ st.title("🌍 Earthquake Data Platform")
 st.caption("Time-Windowed Cloud Data Platform for Earthquake Data")
 
 
+# ==========================================
+# LOAD DATA GEMPA DARI SUPABASE
+# ==========================================
+
 @st.cache_data(ttl=300)
 def load_data():
     conn = psycopg2.connect(
@@ -40,6 +44,44 @@ def load_data():
         conn.close()
 
 
+# ==========================================
+# LOAD PIPELINE AUDIT
+# ==========================================
+
+@st.cache_data(ttl=60)
+def load_audit():
+    conn = psycopg2.connect(
+        host=st.secrets["SUPABASE_HOST"],
+        port=st.secrets["SUPABASE_PORT"],
+        dbname=st.secrets["SUPABASE_DB"],
+        user=st.secrets["SUPABASE_USER"],
+        password=st.secrets["SUPABASE_PASSWORD"],
+        sslmode="require"
+    )
+
+    try:
+        query = """
+            SELECT
+                run_id,
+                window_start_utc,
+                window_end_utc,
+                raw_count,
+                clean_count,
+                rejected_count,
+                execution_duration_sec,
+                status
+            FROM pipeline_audit
+            ORDER BY window_start_utc DESC
+        """
+        return pd.read_sql_query(query, conn)
+    finally:
+        conn.close()
+
+
+# ==========================================
+# DASHBOARD
+# ==========================================
+
 try:
     df = load_data()
 
@@ -47,9 +89,12 @@ try:
         df["event_date_utc"]
     ).dt.date
 
+    # ======================================
+    # FILTER DATA
+    # ======================================
+
     st.sidebar.header("Filter Data")
 
-    # Filter tanggal
     min_date = df["event_date_utc"].min()
     max_date = df["event_date_utc"].max()
 
@@ -63,16 +108,18 @@ try:
     if not isinstance(date_range, (tuple, list)) or len(date_range) != 2:
         date_range = (min_date, max_date)
 
-    # Filter wilayah
     regions = sorted(df["region"].dropna().unique().tolist())
+
     selected_regions = st.sidebar.multiselect(
         "Wilayah",
         regions,
         default=regions
     )
 
-    # Filter magnitudo
-    categories = sorted(df["magnitude_category"].dropna().unique())
+    categories = sorted(
+        df["magnitude_category"].dropna().unique()
+    )
+
     selected_categories = st.sidebar.multiselect(
         "Kategori Magnitudo",
         categories,
@@ -89,7 +136,6 @@ try:
         )
     )
 
-    # Filter kedalaman
     depth_range = st.sidebar.slider(
         "Kedalaman (km)",
         float(df["depth_km"].min()),
@@ -100,9 +146,13 @@ try:
         )
     )
 
-    # Filter tsunami
-    df["tsunami_filter"] = df["tsunami"].fillna(0).astype(int)
-    tsunami_options = sorted(df["tsunami_filter"].unique().tolist())
+    df["tsunami_filter"] = (
+        df["tsunami"].fillna(0).astype(int)
+    )
+
+    tsunami_options = sorted(
+        df["tsunami_filter"].unique().tolist()
+    )
 
     selected_tsunami = st.sidebar.multiselect(
         "Status Tsunami (0 = Tidak, 1 = Ya)",
@@ -110,8 +160,10 @@ try:
         default=tsunami_options
     )
 
-    # Filter alert
-    df["alert_filter"] = df["alert"].fillna("Unknown").astype(str)
+    df["alert_filter"] = (
+        df["alert"].fillna("Unknown").astype(str)
+    )
+
     alert_options = sorted(df["alert_filter"].unique())
 
     selected_alert = st.sidebar.multiselect(
@@ -120,11 +172,13 @@ try:
         default=alert_options
     )
 
-    # Filter tipe kejadian
     df["event_type_filter"] = (
         df["event_type"].fillna("Unknown").astype(str)
     )
-    event_options = sorted(df["event_type_filter"].unique())
+
+    event_options = sorted(
+        df["event_type_filter"].unique()
+    )
 
     selected_event = st.sidebar.multiselect(
         "Tipe Kejadian",
@@ -132,7 +186,10 @@ try:
         default=event_options
     )
 
-    # Terapkan filter
+    # ======================================
+    # APPLY FILTER
+    # ======================================
+
     filtered = df[
         df["region"].isin(selected_regions)
         & df["magnitude_category"].isin(selected_categories)
@@ -146,12 +203,18 @@ try:
         )
     ].copy()
 
+    # ======================================
     # KPI
+    # ======================================
+
     st.subheader("Ringkasan Gempa")
 
     c1, c2, c3, c4 = st.columns(4)
 
-    c1.metric("Total Gempa", f"{len(filtered):,}")
+    c1.metric(
+        "Total Gempa",
+        f"{len(filtered):,}"
+    )
 
     c2.metric(
         "Rata-rata Magnitudo",
@@ -165,33 +228,49 @@ try:
         if not filtered.empty else "-"
     )
 
-    c4.metric("Wilayah Terdampak", filtered["region"].nunique())
+    c4.metric(
+        "Wilayah Terdampak",
+        filtered["region"].nunique()
+    )
 
     st.divider()
 
+    # ======================================
+    # CHARTS
+    # ======================================
+
     if filtered.empty:
-        st.warning("Tidak ada data sesuai filter yang dipilih.")
+        st.warning(
+            "Tidak ada data sesuai filter yang dipilih."
+        )
+
     else:
-        # Grafik magnitudo
         left, right = st.columns(2)
 
         with left:
             st.subheader("Distribusi Magnitudo")
+
             fig = px.histogram(
                 filtered,
                 x="magnitude",
                 color="magnitude_category",
                 title="Distribusi Magnitudo Gempa"
             )
-            st.plotly_chart(fig, use_container_width=True)
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
 
         with right:
             st.subheader("Distribusi Kedalaman")
+
             depth = (
                 filtered["depth_category"]
                 .value_counts()
                 .reset_index()
             )
+
             depth.columns = ["Kategori", "Jumlah"]
 
             fig = px.pie(
@@ -200,12 +279,21 @@ try:
                 values="Jumlah",
                 title="Kategori Kedalaman Gempa"
             )
-            st.plotly_chart(fig, use_container_width=True)
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
 
         st.divider()
 
-        # Grafik harian
-        st.subheader("Jumlah Gempa Berdasarkan Tanggal")
+        # ==================================
+        # DAILY EARTHQUAKE TREND
+        # ==================================
+
+        st.subheader(
+            "Jumlah Gempa Berdasarkan Tanggal"
+        )
 
         daily = (
             filtered.groupby("event_date_utc")
@@ -220,12 +308,21 @@ try:
             markers=True,
             title="Tren Gempa Harian (UTC)"
         )
-        st.plotly_chart(fig, use_container_width=True)
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
 
         st.divider()
 
-        # Peta
-        st.subheader("Peta Persebaran Episentrum")
+        # ==================================
+        # EARTHQUAKE MAP
+        # ==================================
+
+        st.subheader(
+            "Peta Persebaran Episentrum"
+        )
 
         map_data = filtered.dropna(
             subset=["latitude", "longitude"]
@@ -239,7 +336,10 @@ try:
 
         st.divider()
 
-        # Tabel
+        # ==================================
+        # DATA TABLE
+        # ==================================
+
         st.subheader("Data Gempa")
 
         st.dataframe(
@@ -251,8 +351,56 @@ try:
             hide_index=True
         )
 
-    st.caption("Sumber data: USGS Earthquake API")
+    # ======================================
+    # PIPELINE RUN HISTORY
+    # ======================================
+
+    st.divider()
+
+    st.subheader("📊 Pipeline Run History")
+    st.caption(
+        "Riwayat eksekusi pipeline pengolahan data gempa."
+    )
+
+    audit_df = load_audit()
+
+    if audit_df.empty:
+        st.info("Belum ada riwayat pipeline.")
+    else:
+        st.dataframe(
+            audit_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        # Ringkasan run terakhir
+        latest_run = audit_df.iloc[0]
+
+        a1, a2, a3 = st.columns(3)
+
+        a1.metric(
+            "Status Run Terakhir",
+            str(latest_run["status"])
+        )
+
+        a2.metric(
+            "Durasi Eksekusi",
+            f"{latest_run['execution_duration_sec']:.2f} detik"
+            if pd.notna(latest_run["execution_duration_sec"])
+            else "-"
+        )
+
+        a3.metric(
+            "Data Bersih Terakhir",
+            f"{int(latest_run['clean_count']):,}"
+        )
+
+    st.caption(
+        "Sumber data: USGS Earthquake API"
+    )
 
 except Exception as e:
-    st.error("Terjadi kesalahan saat menjalankan dashboard.")
+    st.error(
+        "Terjadi kesalahan saat menjalankan dashboard."
+    )
     st.exception(e)
