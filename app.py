@@ -71,7 +71,7 @@ def load_audit():
                 execution_duration_sec,
                 status
             FROM pipeline_audit
-            ORDER BY window_start_utc DESC
+            ORDER BY created_at DESC
         """
         return pd.read_sql_query(query, conn)
     finally:
