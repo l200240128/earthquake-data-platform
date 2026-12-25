@@ -1,2 +1,101 @@
-# earthquake-data-platform
-Time-Windowed Cloud Data Platform for Earthquake Data
+# Earthquake Data Platform
+
+## Deskripsi Proyek
+
+Earthquake Data Platform merupakan proyek pengolahan data gempa bumi berbasis cloud yang menggunakan data dari USGS Earthquake API. Proyek ini dibuat untuk mengambil, mengolah, membersihkan, menyimpan, dan menampilkan data gempa bumi melalui dashboard interaktif.
+
+Sistem menggunakan PySpark untuk proses pengolahan data, Supabase PostgreSQL sebagai database, serta Streamlit untuk menampilkan hasil visualisasi.
+
+## Teknologi yang Digunakan
+
+- Python
+- Google Colab
+- PySpark
+- USGS Earthquake API
+- Supabase PostgreSQL
+- Streamlit
+- Pandas
+- Plotly
+- GitHub
+
+## Arsitektur Sistem
+
+USGS Earthquake API → PySpark (Data Processing) → Supabase PostgreSQL → Streamlit Dashboard
+
+## Struktur Repository
+
+```text
+earthquake-data-platform/
+├── app.py
+├── requirements.txt
+├── README.md
+└── notebooks/
+    └── earthquake_pipeline.ipynb
+```
+
+## Fitur Utama
+
+1. Pengambilan data gempa bumi berdasarkan rentang waktu UTC.
+2. Pemrosesan data menggunakan PySpark.
+3. Pembersihan dan validasi kualitas data.
+4. Pemisahan data bersih dan data quarantine.
+5. Feature engineering data gempa.
+6. Penyimpanan data ke Supabase PostgreSQL.
+7. Pencatatan aktivitas pipeline melalui audit.
+8. Dashboard visualisasi data gempa bumi.
+9. Filter data berdasarkan tanggal, wilayah, magnitude, kedalaman, dan atribut lainnya.
+
+## Hasil Pengolahan Data
+
+| Keterangan | Jumlah |
+|---|---:|
+| Data mentah | 4.785 |
+| Data bersih | 4.565 |
+| Data quarantine | 220 |
+| Jumlah region | 72 |
+
+## Instalasi dan Menjalankan Aplikasi
+
+### 1. Clone Repository
+
+```bash
+git clone https://github.com/l200240128/earthquake-data-platform.git
+cd earthquake-data-platform
+```
+
+### 2. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Konfigurasi Supabase
+
+Buat konfigurasi rahasia Supabase melalui Streamlit Secrets dengan variabel berikut:
+
+- SUPABASE_HOST
+- SUPABASE_PORT
+- SUPABASE_DB
+- SUPABASE_USER
+- SUPABASE_PASSWORD
+
+Jangan mengunggah password atau kredensial database ke repository publik.
+
+### 4. Jalankan Dashboard
+
+```bash
+streamlit run app.py
+```
+
+## Dashboard
+
+Aplikasi menampilkan informasi jumlah kejadian gempa, rata-rata magnitude, kedalaman, distribusi gempa, tren kejadian harian, peta episentrum, dan tabel data gempa.
+
+## Link Proyek
+
+- GitHub Repository: https://github.com/l200240128/earthquake-data-platform
+- Streamlit Dashboard: https://earthquake-data-platform-pawxhxxnrvupjrnktuwqcl.streamlit.app/
+
+## Penutup
+
+Proyek ini dibuat sebagai implementasi pengolahan data berbasis cloud dengan memanfaatkan API publik, teknologi big data, database PostgreSQL, dan dashboard interaktif.
