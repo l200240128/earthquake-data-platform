@@ -85,6 +85,13 @@ def load_audit():
 try:
     df = load_data()
 
+    if df.empty:
+        st.info(
+            "Belum ada data gempa yang tersedia di database. "
+            "Jalankan pipeline terlebih dahulu, lalu muat ulang dashboard."
+        )
+        st.stop()
+
     df["event_date_utc"] = pd.to_datetime(
         df["event_date_utc"]
     ).dt.date
