@@ -210,6 +210,18 @@ try:
         )
     ].copy()
 
+    export_data = filtered.drop(
+        columns=["tsunami_filter", "alert_filter", "event_type_filter"],
+        errors="ignore"
+    )
+    st.download_button(
+        label="Unduh hasil filter (CSV)",
+        data=export_data.to_csv(index=False).encode("utf-8-sig"),
+        file_name="earthquake_data_filtered.csv",
+        mime="text/csv",
+        disabled=filtered.empty
+    )
+
     # ======================================
     # KPI
     # ======================================

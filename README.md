@@ -29,9 +29,15 @@ earthquake-data-platform/
 ├── app.py
 ├── requirements.txt
 ├── README.md
+├── docs/
+│   └── QA.md
+├── tests/
+│   └── quality_check.sql
 └── notebooks/
     └── earthquake_pipeline.ipynb
 ```
+
+Dokumentasi skenario pemeriksaan kualitas database tersedia di [`docs/QA.md`](docs/QA.md), dan query PostgreSQL read-only-nya ada di [`tests/quality_check.sql`](tests/quality_check.sql). Query tersebut belum dijalankan terhadap database Supabase; lihat status tiap skenario di dokumentasi QA.
 
 ## Fitur Utama
 
@@ -44,6 +50,7 @@ earthquake-data-platform/
 7. Pencatatan aktivitas pipeline melalui audit.
 8. Dashboard visualisasi data gempa bumi.
 9. Filter data berdasarkan tanggal, wilayah, magnitude, kedalaman, dan atribut lainnya.
+10. Mengunduh data hasil filter dashboard dalam format CSV.
 
 ## Hasil Pengolahan Data
 
