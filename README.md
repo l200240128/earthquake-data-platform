@@ -51,6 +51,7 @@ Dokumentasi skenario pemeriksaan kualitas database tersedia di [`docs/QA.md`](do
 8. Dashboard visualisasi data gempa bumi.
 9. Filter data berdasarkan tanggal, wilayah, magnitude, kedalaman, dan atribut lainnya.
 10. Mengunduh data hasil filter dashboard dalam format CSV.
+11. Menampilkan tabel data dengan pilihan ukuran halaman.
 
 ## Hasil Pengolahan Data
 
@@ -78,7 +79,7 @@ pip install -r requirements.txt
 
 ### 3. Konfigurasi Supabase
 
-Buat konfigurasi rahasia Supabase melalui Streamlit Secrets dengan variabel berikut:
+Buat konfigurasi rahasia Supabase melalui Streamlit Secrets dengan variabel berikut. Untuk menjalankan secara lokal, simpan nilainya pada `.streamlit/secrets.toml`; untuk deployment, isi melalui pengaturan secrets di layanan hosting.
 
 - SUPABASE_HOST
 - SUPABASE_PORT
@@ -86,7 +87,7 @@ Buat konfigurasi rahasia Supabase melalui Streamlit Secrets dengan variabel beri
 - SUPABASE_USER
 - SUPABASE_PASSWORD
 
-Jangan mengunggah password atau kredensial database ke repository publik.
+Jangan mengunggah file `secrets.toml`, password, atau kredensial database ke repository publik. Dashboard memberi pesan konfigurasi atau koneksi yang bisa ditindaklanjuti jika secret belum lengkap atau database tidak dapat dijangkau.
 
 ### 4. Jalankan Dashboard
 

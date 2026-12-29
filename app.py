@@ -1,8 +1,12 @@
 
+import logging
+
 import streamlit as st
 import pandas as pd
 import psycopg2
 import plotly.express as px
+
+logger = logging.getLogger(__name__)
 
 st.set_page_config(
     page_title="Earthquake Data Platform",
@@ -18,16 +22,54 @@ st.caption("Time-Windowed Cloud Data Platform for Earthquake Data")
 # LOAD DATA GEMPA DARI SUPABASE
 # ==========================================
 
+class DashboardConfigurationError(Exception):
+    """Raised when required Supabase settings are unavailable or invalid."""
+
+
+def get_database_connection():
+    required_secrets = (
+        "SUPABASE_HOST",
+        "SUPABASE_PORT",
+        "SUPABASE_DB",
+        "SUPABASE_USER",
+        "SUPABASE_PASSWORD",
+    )
+
+    try:
+        config = {key: st.secrets[key] for key in required_secrets}
+    except Exception as exc:
+        raise DashboardConfigurationError(
+            "Konfigurasi Supabase belum tersedia. Tambahkan secret yang diperlukan "
+            "di .streamlit/secrets.toml atau pengaturan secrets pada hosting."
+        ) from exc
+
+    missing = [key for key, value in config.items() if not str(value).strip()]
+    if missing:
+        raise DashboardConfigurationError(
+            "Secret Supabase berikut belum diisi: " + ", ".join(missing)
+        )
+
+    try:
+        config["SUPABASE_PORT"] = int(config["SUPABASE_PORT"])
+    except (TypeError, ValueError) as exc:
+        raise DashboardConfigurationError(
+            "SUPABASE_PORT harus berupa angka."
+        ) from exc
+
+    return psycopg2.connect(
+        host=config["SUPABASE_HOST"],
+        port=config["SUPABASE_PORT"],
+        dbname=config["SUPABASE_DB"],
+        user=config["SUPABASE_USER"],
+        password=config["SUPABASE_PASSWORD"],
+        sslmode="require",
+        connect_timeout=10,
+    )
+
+
 @st.cache_data(ttl=300)
 def load_data():
-    conn = psycopg2.connect(
-        host=st.secrets["SUPABASE_HOST"],
-        port=st.secrets["SUPABASE_PORT"],
-        dbname=st.secrets["SUPABASE_DB"],
-        user=st.secrets["SUPABASE_USER"],
-        password=st.secrets["SUPABASE_PASSWORD"],
-        sslmode="require"
-    )
+    conn = get_database_connection()
 
     try:
         query = """
@@ -50,14 +92,7 @@ def load_data():
 
 @st.cache_data(ttl=60)
 def load_audit():
-    conn = psycopg2.connect(
-        host=st.secrets["SUPABASE_HOST"],
-        port=st.secrets["SUPABASE_PORT"],
-        dbname=st.secrets["SUPABASE_DB"],
-        user=st.secrets["SUPABASE_USER"],
-        password=st.secrets["SUPABASE_PASSWORD"],
-        sslmode="require"
-    )
+    conn = get_database_connection()
 
     try:
         query = """
@@ -361,11 +396,34 @@ try:
 
         st.subheader("Data Gempa")
 
+        table_data = filtered.sort_values(
+            "event_time_utc",
+            ascending=False
+        ).reset_index(drop=True)
+        page_size = st.selectbox(
+            "Baris per halaman",
+            options=[25, 50, 100],
+            index=1,
+            key="earthquake_table_page_size",
+        )
+        page_count = (len(table_data) + page_size - 1) // page_size
+        if st.session_state.get("earthquake_table_page", 1) > page_count:
+            st.session_state["earthquake_table_page"] = 1
+
+        page_number = st.number_input(
+            "Halaman",
+            min_value=1,
+            max_value=page_count,
+            step=1,
+            key="earthquake_table_page",
+        )
+        first_row = (page_number - 1) * page_size
+        st.caption(
+            f"Menampilkan baris {first_row + 1}–"
+            f"{min(first_row + page_size, len(table_data))} dari {len(table_data):,}."
+        )
         st.dataframe(
-            filtered.sort_values(
-                "event_time_utc",
-                ascending=False
-            ),
+            table_data.iloc[first_row:first_row + page_size],
             use_container_width=True,
             hide_index=True
         )
@@ -418,8 +476,23 @@ try:
         "Sumber data: USGS Earthquake API"
     )
 
-except Exception as e:
+except DashboardConfigurationError as exc:
+    st.error(str(exc))
+except psycopg2.OperationalError:
+    logger.exception("Unable to connect to the Supabase database")
     st.error(
-        "Terjadi kesalahan saat menjalankan dashboard."
+        "Koneksi ke Supabase gagal. Periksa secret, alamat database, "
+        "dan akses jaringan, lalu muat ulang dashboard."
     )
-    st.exception(e)
+except psycopg2.Error:
+    logger.exception("Supabase query failed")
+    st.error(
+        "Database terhubung, tetapi query dashboard gagal. "
+        "Periksa tabel dan skema Supabase yang digunakan."
+    )
+except Exception:
+    logger.exception("Unexpected dashboard error")
+    st.error(
+        "Dashboard mengalami kesalahan yang tidak terduga. "
+        "Silakan coba muat ulang; detail teknis dicatat di log aplikasi."
+    )
